@@ -13,6 +13,43 @@
 
 #define DBG_SERIAL Serial
 
+// Helper functions for solenoid control logic
+inline void setSolenoidON(uint8_t pin)
+{
+        if (SOLENOID_ACTIVE_LOW)
+        {
+                digitalWrite(pin, LOW); // Active low: LOW = ON
+        }
+        else
+        {
+                digitalWrite(pin, HIGH); // Active high: HIGH = ON
+        }
+}
+
+inline void setSolenoidOFF(uint8_t pin)
+{
+        if (SOLENOID_ACTIVE_LOW)
+        {
+                digitalWrite(pin, HIGH); // Active low: HIGH = OFF
+        }
+        else
+        {
+                digitalWrite(pin, LOW); // Active high: LOW = OFF
+        }
+}
+
+inline bool isSolenoidOFF(uint8_t pin)
+{
+        if (SOLENOID_ACTIVE_LOW)
+        {
+                return digitalRead(pin) == HIGH; // Active low: HIGH = OFF
+        }
+        else
+        {
+                return digitalRead(pin) == LOW; // Active high: LOW = OFF
+        }
+}
+
 SolenoidController::SolenoidController() : lastSolenoidActivation(0)
 {
         for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
@@ -28,12 +65,14 @@ void SolenoidController::initialize()
         for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
         {
                 pinMode(solenoidPins[i], OUTPUT);
-                digitalWrite(solenoidPins[i], LOW); // Ensure OFF state
+                setSolenoidOFF(solenoidPins[i]); // Ensure OFF state using proper logic
                 solenoidStates[i] = PULSE_IDLE;
                 solenoidTimers[i] = 0;
         }
 
-        DBG_SERIAL.println("Solenoids initialized - all set to OFF (rest state)");
+        DBG_SERIAL.print("Solenoids initialized - all set to OFF (");
+        DBG_SERIAL.print(SOLENOID_ACTIVE_LOW ? "ACTIVE_LOW" : "ACTIVE_HIGH");
+        DBG_SERIAL.println(" logic)");
 
         // Verify all are actually OFF
         if (verifyRestStates())
@@ -56,9 +95,9 @@ void SolenoidController::update()
         {
                 for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
                 {
-                        if (solenoidStates[i] == PULSE_IDLE && digitalRead(solenoidPins[i]) != LOW)
+                        if (solenoidStates[i] == PULSE_IDLE && !isSolenoidOFF(solenoidPins[i]))
                         {
-                                digitalWrite(solenoidPins[i], LOW);
+                                setSolenoidOFF(solenoidPins[i]);
                                 DBG_SERIAL.print("PERIODIC SAFETY: Forced solenoid ");
                                 DBG_SERIAL.print(i + 1);
                                 DBG_SERIAL.println(" OFF");
@@ -78,13 +117,13 @@ void SolenoidController::update()
                         if (elapsedTime >= PULSE_HIGH_DURATION)
                         {
                                 // Transition to LOW phase
-                                digitalWrite(solenoidPins[i], LOW);
+                                setSolenoidOFF(solenoidPins[i]);
                                 solenoidStates[i] = PULSE_LOW;
                                 solenoidTimers[i] = currentTime;
 
                                 DEBUG("\nSolenoid ");
                                 DEBUG(i + 1);
-                                DEBUG(" -> LOW");
+                                DEBUG(" -> OFF (middle)");
                         }
                         break;
 
@@ -92,13 +131,13 @@ void SolenoidController::update()
                         if (elapsedTime >= PULSE_LOW_DURATION)
                         {
                                 // Transition to second HIGH phase
-                                digitalWrite(solenoidPins[i], HIGH);
+                                setSolenoidON(solenoidPins[i]);
                                 solenoidStates[i] = PULSE_SECOND_HIGH;
                                 solenoidTimers[i] = currentTime;
 
                                 DEBUG("\nSolenoid ");
                                 DEBUG(i + 1);
-                                DEBUG(" -> HIGH (2nd)");
+                                DEBUG(" -> ON (2nd)");
                         }
                         break;
 
@@ -106,16 +145,16 @@ void SolenoidController::update()
                         if (elapsedTime >= PULSE_FINAL_HIGH_DURATION)
                         {
                                 // Complete the pulse sequence - ENSURE OFF STATE
-                                digitalWrite(solenoidPins[i], LOW);
+                                setSolenoidOFF(solenoidPins[i]);
                                 solenoidStates[i] = PULSE_IDLE;
 
-                                // Double-check the pin is actually LOW with multiple attempts
+                                // Double-check the pin is actually OFF with multiple attempts
                                 delayMicroseconds(100); // Brief delay for pin to settle
                                 for (uint8_t attempts = 0; attempts < 3; attempts++)
                                 {
-                                        if (digitalRead(solenoidPins[i]) != LOW)
+                                        if (!isSolenoidOFF(solenoidPins[i]))
                                         {
-                                                digitalWrite(solenoidPins[i], LOW);
+                                                setSolenoidOFF(solenoidPins[i]);
                                                 delayMicroseconds(50);
                                                 DBG_SERIAL.print("WARNING: Solenoid ");
                                                 DBG_SERIAL.print(i + 1);
@@ -134,7 +173,7 @@ void SolenoidController::update()
                                 DEBUG(" pulse complete - verified OFF");
 
                                 // Final verification
-                                if (digitalRead(solenoidPins[i]) != LOW)
+                                if (!isSolenoidOFF(solenoidPins[i]))
                                 {
                                         DBG_SERIAL.print("CRITICAL: Solenoid ");
                                         DBG_SERIAL.print(i + 1);
@@ -146,9 +185,9 @@ void SolenoidController::update()
                 case PULSE_IDLE:
                 default:
                         // Ensure solenoid is OFF when idle - safety check
-                        if (digitalRead(solenoidPins[i]) != LOW)
+                        if (!isSolenoidOFF(solenoidPins[i]))
                         {
-                                digitalWrite(solenoidPins[i], LOW);
+                                setSolenoidOFF(solenoidPins[i]);
                                 DBG_SERIAL.print("SAFETY: Forced solenoid ");
                                 DBG_SERIAL.print(i + 1);
                                 DBG_SERIAL.println(" OFF (was unexpectedly ON while idle)");
@@ -166,15 +205,15 @@ void SolenoidController::triggerPulse(uint8_t solenoidIndex)
         // Only start a new pulse if the solenoid is idle
         if (solenoidStates[solenoidIndex] == PULSE_IDLE)
         {
-                // Start the HIGH-LOW-HIGH pulse sequence
-                digitalWrite(solenoidPins[solenoidIndex], HIGH);
+                // Start the ON-OFF-ON pulse sequence
+                setSolenoidON(solenoidPins[solenoidIndex]);
                 solenoidStates[solenoidIndex] = PULSE_FIRST_HIGH;
                 solenoidTimers[solenoidIndex] = millis();
                 lastSolenoidActivation = millis(); // Track when any solenoid was last activated
 
                 DEBUG("\nSolenoid ");
                 DEBUG(solenoidIndex + 1);
-                DEBUG(" pulse started (HIGH)");
+                DEBUG(" pulse started (ON)");
         }
         else
         {
@@ -257,7 +296,7 @@ void SolenoidController::ensureRestState(uint8_t solenoidIndex)
 
         if (solenoidStates[solenoidIndex] == PULSE_IDLE)
         {
-                digitalWrite(solenoidPins[solenoidIndex], LOW);
+                setSolenoidOFF(solenoidPins[solenoidIndex]);
         }
 }
 
@@ -269,7 +308,7 @@ void SolenoidController::emergencyStop()
                 // Force OFF state multiple times to ensure it takes
                 for (uint8_t attempts = 0; attempts < 5; attempts++)
                 {
-                        digitalWrite(solenoidPins[i], LOW);
+                        setSolenoidOFF(solenoidPins[i]);
                         delayMicroseconds(100);
                 }
                 solenoidStates[i] = PULSE_IDLE;
@@ -283,7 +322,7 @@ void SolenoidController::emergencyStop()
         delay(10); // Allow pins to settle
         for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
         {
-                if (digitalRead(solenoidPins[i]) != LOW)
+                if (!isSolenoidOFF(solenoidPins[i]))
                 {
                         DBG_SERIAL.print("CRITICAL: Emergency stop failed for solenoid ");
                         DBG_SERIAL.print(i + 1);
@@ -302,7 +341,7 @@ bool SolenoidController::verifyRestStates() const
 {
         for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
         {
-                if (digitalRead(solenoidPins[i]) != LOW)
+                if (!isSolenoidOFF(solenoidPins[i]))
                 {
                         DBG_SERIAL.print("WARNING: Solenoid ");
                         DBG_SERIAL.print(i + 1);
@@ -318,7 +357,7 @@ void SolenoidController::forceAllOff()
         DBG_SERIAL.println("Forcing all solenoids OFF");
         for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
         {
-                digitalWrite(solenoidPins[i], LOW);
+                setSolenoidOFF(solenoidPins[i]);
                 solenoidStates[i] = PULSE_IDLE;
                 solenoidTimers[i] = 0;
         }
