@@ -24,9 +24,6 @@ enum PulseState
 #define SOLENOID_ACTIVE_LOW true
 
 // Solenoid Output Pins (same as relay pins for direct control)
-#define SOLENOID_PIN_1 2 // Output pin to control solenoid 1
-#define SOLENOID_PIN_2 3 // Output pin to control solenoid 2
-#define SOLENOID_PIN_3 4 // Output pin to control solenoid 3
 #define NUM_SOLENOIDS 3
 
 class RelayController
@@ -40,7 +37,7 @@ private:
         PulseState solenoidStates[NUM_SOLENOIDS];
         uint32_t solenoidTimers[NUM_SOLENOIDS];
         uint32_t lastSolenoidActivation;
-        const uint8_t solenoidPins[NUM_SOLENOIDS] = {SOLENOID_PIN_1, SOLENOID_PIN_2, SOLENOID_PIN_3};
+        const uint8_t solenoidPins[NUM_SOLENOIDS] = {RELAY_PIN_1, RELAY_PIN_2, RELAY_PIN_3};
 
         void loadRelayConfiguration();
 
