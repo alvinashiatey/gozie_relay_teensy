@@ -7,19 +7,18 @@
 class RelayController
 {
 private:
-        bool relayStates[NUM_SOLENOIDS];
-        uint32_t lastRelayCheck[NUM_SOLENOIDS];
-        uint32_t relayDebounceTime;
+        RelayMapping relayMappings[NUM_RELAY_MAPPINGS];
+        uint8_t relayStates[NUM_RELAY_MAPPINGS];
+        uint32_t lastDebounceTime[NUM_RELAY_MAPPINGS];
 
-        // Mapping of relay pins to MIDI file indices
-        static const uint8_t RELAY_TO_MIDI_MAP[NUM_SOLENOIDS];
+        void loadRelayConfiguration();
 
 public:
         RelayController();
         void initialize();
         void update();
         uint8_t checkForTriggeredRelay(); // Returns MIDI file index, or 255 if none triggered
-        void printRelayMIDIMapping();
+        void printConfiguration();
 };
 
 #endif // RELAY_CONTROLLER_H

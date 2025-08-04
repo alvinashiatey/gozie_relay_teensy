@@ -18,16 +18,12 @@
 // Static member definitions
 MIDIPlayer *MIDIPlayer::instance = nullptr;
 
-const char *const MIDIPlayer::TUNE_LIST[] = {
-    "knocking.mid",
-    "knocking2.mid",
-    "knocking3.mid",
-};
-
-const uint8_t MIDIPlayer::TUNE_COUNT = sizeof(TUNE_LIST) / sizeof(TUNE_LIST[0]);
+// Add these static members
+const char *MIDIPlayer::midiFiles[MAX_MIDI_FILES] = MIDI_FILE_LIST;
+uint8_t MIDIPlayer::activeMidiFileCount = 0;
 
 MIDIPlayer::MIDIPlayer(SolenoidController *controller)
-    : state(STATE_IDLE), currentTune(TUNE_COUNT), waitStartTime(0), lastEventTime(0), requestedFile(0), solenoidController(controller)
+    : state(STATE_IDLE), currentTune(activeMidiFileCount), waitStartTime(0), lastEventTime(0), requestedFile(0), solenoidController(controller)
 {
 }
 
@@ -149,15 +145,15 @@ void MIDIPlayer::handlePlayback(bool isTriggered, bool isSystemReady, uint8_t se
 bool MIDIPlayer::loadNextSong()
 {
         currentTune++;
-        if (currentTune >= TUNE_COUNT)
+        if (currentTune >= activeMidiFileCount)
         {
                 currentTune = 0;
         }
 
         DBG_SERIAL.print("\nLoading: ");
-        DBG_SERIAL.print(TUNE_LIST[currentTune]);
+        DBG_SERIAL.print(midiFiles[currentTune]);
 
-        int result = SMF.load(TUNE_LIST[currentTune]);
+        int result = SMF.load(midiFiles[currentTune]);
         if (result != MD_MIDIFile::E_OK)
         {
                 DBG_SERIAL.print(" - Load error: ");
@@ -184,12 +180,12 @@ bool MIDIPlayer::loadNextSong()
 bool MIDIPlayer::loadSpecificSong(uint8_t fileIndex)
 {
         // Validate file index
-        if (fileIndex >= TUNE_COUNT)
+        if (fileIndex >= activeMidiFileCount)
         {
                 DBG_SERIAL.print("Invalid file index: ");
                 DBG_SERIAL.print(fileIndex);
                 DBG_SERIAL.print(" (max: ");
-                DBG_SERIAL.print(TUNE_COUNT - 1);
+                DBG_SERIAL.print(activeMidiFileCount - 1);
                 DBG_SERIAL.println(")");
                 return false;
         }
@@ -197,12 +193,12 @@ bool MIDIPlayer::loadSpecificSong(uint8_t fileIndex)
         currentTune = fileIndex; // Set to specific file
 
         DBG_SERIAL.print("\nLoading specific file: ");
-        DBG_SERIAL.print(TUNE_LIST[currentTune]);
+        DBG_SERIAL.print(midiFiles[currentTune]);
         DBG_SERIAL.print(" (index ");
         DBG_SERIAL.print(fileIndex);
         DBG_SERIAL.println(")");
 
-        int result = SMF.load(TUNE_LIST[currentTune]);
+        int result = SMF.load(midiFiles[currentTune]);
         if (result != MD_MIDIFile::E_OK)
         {
                 DBG_SERIAL.print(" - Load error: ");
@@ -344,4 +340,34 @@ void MIDIPlayer::sysexCallback(sysex_event *pev)
         if (pev->size > MAX_DEBUG_SYSEX_BYTES)
                 DEBUG("...");
 #endif
+}
+
+void MIDIPlayer::initializeMidiFileList()
+{
+        // Count non-empty file entries
+        activeMidiFileCount = 0;
+        for (uint8_t i = 0; i < MAX_MIDI_FILES; i++)
+        {
+                if (strlen(midiFiles[i]) > 0)
+                {
+                        activeMidiFileCount++;
+                }
+                else
+                {
+                        break; // Stop at first empty entry
+                }
+        }
+
+        DBG_SERIAL.print("Loaded ");
+        DBG_SERIAL.print(activeMidiFileCount);
+        DBG_SERIAL.println(" MIDI files from configuration");
+
+        // Print loaded files for verification
+        for (uint8_t i = 0; i < activeMidiFileCount; i++)
+        {
+                DBG_SERIAL.print("  File ");
+                DBG_SERIAL.print(i);
+                DBG_SERIAL.print(": ");
+                DBG_SERIAL.println(midiFiles[i]);
+        }
 }

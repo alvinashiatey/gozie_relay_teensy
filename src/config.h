@@ -1,6 +1,8 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+#include <stdint.h>
+
 // Hardware Configuration
 #define SD_CARD_PIN BUILTIN_SDCARD
 
@@ -45,6 +47,36 @@
 // File Configuration
 #define MAX_FILENAME_LENGTH 64   // Maximum MIDI filename length
 #define MAX_DEBUG_SYSEX_BYTES 16 // Maximum SysEx bytes to show in debug
+
+// MIDI File Configuration
+#define MAX_MIDI_FILES 8
+#define MIDI_FILE_1 "knocking.mid"
+#define MIDI_FILE_2 "knocking2.mid"
+#define MIDI_FILE_3 "knocking3.mid"
+#define MIDI_FILE_4 "silence.mid" // Add more as needed
+#define MIDI_FILE_5 "song5.mid"
+#define MIDI_FILE_6 "song6.mid"
+#define MIDI_FILE_7 "song7.mid"
+#define MIDI_FILE_8 "song8.mid"
+
+// Relay Pin to MIDI File Mapping
+typedef struct
+{
+        uint8_t pin;
+        uint8_t midiFileIndex; // 0-based index into MIDI file array
+        const char *description;
+} RelayMapping;
+
+#define NUM_RELAY_MAPPINGS 3
+#define RELAY_MAPPINGS {                          \
+    {RELAY_PIN_2, 0, "Relay 1 -> knocking.mid"},  \
+    {RELAY_PIN_1, 1, "Relay 2 -> knocking2.mid"}, \
+    {RELAY_PIN_3, 2, "Relay 3 -> knocking3.mid"}}
+
+// MIDI File List (to be used in midi_player.cpp)
+#define MIDI_FILE_LIST {                                \
+    MIDI_FILE_1, MIDI_FILE_2, MIDI_FILE_3, MIDI_FILE_4, \
+    MIDI_FILE_5, MIDI_FILE_6, MIDI_FILE_7, MIDI_FILE_8}
 
 // Error Codes
 enum ErrorCode

@@ -27,11 +27,13 @@ private:
         uint8_t requestedFile;  // Which file was requested to play
         SolenoidController *solenoidController;
 
-        static const char *const TUNE_LIST[];
-        static const uint8_t TUNE_COUNT;
+        // Remove hardcoded TUNE_LIST
+        static const char *midiFiles[MAX_MIDI_FILES];
+        static uint8_t activeMidiFileCount;
 
         void midiSilence();
         bool loadNextSong();
+        void loadConfiguration();
 
 public:
         MIDIPlayer(SolenoidController *controller);
@@ -40,7 +42,10 @@ public:
         void handlePlayback(bool isTriggered, bool isSystemReady, uint8_t selectedFile = 0);
         bool isPlaying() const;
         void listMIDITracks();                    // List available tracks in current MIDI file
-        bool loadSpecificSong(uint8_t fileIndex); // Load a specific MIDI file by index        // Static callback functions
+        bool loadSpecificSong(uint8_t fileIndex); // Load a specific MIDI file by index
+        static void initializeMidiFileList();     // Initialize MIDI file configuration
+
+        // Static callback functions
         static void midiCallback(midi_event *pev);
         static void sysexCallback(sysex_event *pev);
 

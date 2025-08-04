@@ -2,36 +2,48 @@
 
 #define DBG_SERIAL Serial
 
-// Define the mapping of relay pins to MIDI file indices
-const uint8_t RelayController::RELAY_TO_MIDI_MAP[NUM_SOLENOIDS] = {
-    0, // RELAY_PIN_1 (pin 2) -> knocking.mid (index 0)
-    1, // RELAY_PIN_2 (pin 3) -> knocking2.mid (index 1)
-    2  // RELAY_PIN_3 (pin 4) -> knocking3.mid (index 2)
-};
-
-RelayController::RelayController() : relayDebounceTime(200)
+RelayController::RelayController()
 {
-        for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
+        for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
         {
-                relayStates[i] = false;
-                lastRelayCheck[i] = 0;
+                relayStates[i] = HIGH; // Assuming active LOW relays
+                lastDebounceTime[i] = 0;
+        }
+}
+
+void RelayController::loadRelayConfiguration()
+{
+        RelayMapping mappings[] = RELAY_MAPPINGS;
+        for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
+        {
+                relayMappings[i] = mappings[i];
+                relayStates[i] = HIGH; // Assuming active LOW relays
+                lastDebounceTime[i] = 0;
         }
 }
 
 void RelayController::initialize()
 {
-        // Configure relay pins as inputs with pullup resistors
-        // Assuming relays are connected to ground when activated
-        const uint8_t relayPins[NUM_SOLENOIDS] = {RELAY_PIN_1, RELAY_PIN_2, RELAY_PIN_3};
+        loadRelayConfiguration();
 
-        for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
+        for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
         {
-                pinMode(relayPins[i], INPUT_PULLUP);
-                relayStates[i] = digitalRead(relayPins[i]);
+                pinMode(relayMappings[i].pin, INPUT_PULLUP);
+                relayStates[i] = digitalRead(relayMappings[i].pin);
+
+                DBG_SERIAL.print("Relay ");
+                DBG_SERIAL.print(i + 1);
+                DBG_SERIAL.print(" on pin ");
+                DBG_SERIAL.print(relayMappings[i].pin);
+                DBG_SERIAL.print(" -> MIDI file index ");
+                DBG_SERIAL.print(relayMappings[i].midiFileIndex);
+                DBG_SERIAL.print(" (");
+                DBG_SERIAL.print(relayMappings[i].description);
+                DBG_SERIAL.println(")");
         }
 
         DBG_SERIAL.println("Relay controller initialized");
-        printRelayMIDIMapping();
+        printConfiguration();
 }
 
 void RelayController::update()
@@ -42,62 +54,49 @@ void RelayController::update()
 
 uint8_t RelayController::checkForTriggeredRelay()
 {
-        const uint8_t relayPins[NUM_SOLENOIDS] = {RELAY_PIN_1, RELAY_PIN_2, RELAY_PIN_3};
         uint32_t currentTime = millis();
 
-        for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
+        for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
         {
-                // Check if enough time has passed for debouncing
-                if ((currentTime - lastRelayCheck[i]) > relayDebounceTime)
+                uint8_t currentState = digitalRead(relayMappings[i].pin);
+
+                // Check for state change with debouncing
+                if (currentState != relayStates[i] &&
+                    (currentTime - lastDebounceTime[i]) > RELAY_DEBOUNCE_MS)
                 {
-                        bool currentState = digitalRead(relayPins[i]);
 
-                        // Detect falling edge (relay activated - pin goes LOW)
-                        if (relayStates[i] == HIGH && currentState == LOW)
+                        relayStates[i] = currentState;
+                        lastDebounceTime[i] = currentTime;
+
+                        // Trigger on LOW (assuming active LOW relays)
+                        if (currentState == LOW)
                         {
-                                relayStates[i] = currentState;
-                                lastRelayCheck[i] = currentTime;
-
                                 DBG_SERIAL.print("Relay ");
                                 DBG_SERIAL.print(i + 1);
-                                DBG_SERIAL.print(" (Pin ");
-                                DBG_SERIAL.print(relayPins[i]);
-                                DBG_SERIAL.print(") activated -> MIDI file index ");
-                                DBG_SERIAL.println(RELAY_TO_MIDI_MAP[i]);
+                                DBG_SERIAL.print(" triggered -> MIDI file index ");
+                                DBG_SERIAL.println(relayMappings[i].midiFileIndex);
 
-                                return RELAY_TO_MIDI_MAP[i]; // Return the MIDI file index
-                        }
-
-                        // Update state for rising edge (relay deactivated)
-                        if (relayStates[i] == LOW && currentState == HIGH)
-                        {
-                                relayStates[i] = currentState;
-                                lastRelayCheck[i] = currentTime;
-
-                                DBG_SERIAL.print("Relay ");
-                                DBG_SERIAL.print(i + 1);
-                                DBG_SERIAL.println(" deactivated");
+                                return relayMappings[i].midiFileIndex;
                         }
                 }
         }
 
-        return 255; // No relay triggered
+        return 255; // No trigger
 }
 
-void RelayController::printRelayMIDIMapping()
+void RelayController::printConfiguration()
 {
         DBG_SERIAL.println("Relay to MIDI File Mapping:");
-        const uint8_t relayPins[NUM_SOLENOIDS] = {RELAY_PIN_1, RELAY_PIN_2, RELAY_PIN_3};
-        const char *midiFiles[] = {"knocking.mid", "knocking2.mid", "knocking3.mid"};
-
-        for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
+        for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
         {
                 DBG_SERIAL.print("  Relay ");
                 DBG_SERIAL.print(i + 1);
                 DBG_SERIAL.print(" (Pin ");
-                DBG_SERIAL.print(relayPins[i]);
-                DBG_SERIAL.print(") -> ");
-                DBG_SERIAL.println(midiFiles[i]);
+                DBG_SERIAL.print(relayMappings[i].pin);
+                DBG_SERIAL.print(") -> MIDI file index ");
+                DBG_SERIAL.print(relayMappings[i].midiFileIndex);
+                DBG_SERIAL.print(" (");
+                DBG_SERIAL.print(relayMappings[i].description);
+                DBG_SERIAL.println(")");
         }
-        DBG_SERIAL.println();
 }

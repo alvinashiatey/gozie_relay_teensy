@@ -54,9 +54,12 @@ void ProximitySensor::update()
     // Debug: Print distance readings periodically (every 2 seconds)
     if ((currentTime - lastDebugPrint) > 2000)
     {
-        DBG_SERIAL.print("Distance reading: ");
+        DBG_SERIAL.print("Proximity sensor - Distance: ");
         DBG_SERIAL.print(distance);
-        DBG_SERIAL.println(" inches");
+        DBG_SERIAL.print(" inches, Target: ");
+        DBG_SERIAL.print(DESIRED_DISTANCE_INCHES);
+        DBG_SERIAL.print(" inches, Triggered: ");
+        DBG_SERIAL.println(isTriggered ? "YES" : "NO");
         lastDebugPrint = currentTime;
     }
 
@@ -64,6 +67,7 @@ void ProximitySensor::update()
     if (distance >= 999.0)
     {
         // Invalid reading, skip this check
+        DBG_SERIAL.println("Proximity sensor - Invalid reading, skipping");
         return;
     }
 
