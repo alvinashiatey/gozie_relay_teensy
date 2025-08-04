@@ -19,7 +19,7 @@ private:
         PulseState solenoidStates[NUM_SOLENOIDS];
         uint32_t solenoidTimers[NUM_SOLENOIDS];
         mutable uint32_t lastSolenoidActivation;
-        const uint8_t solenoidPins[NUM_SOLENOIDS] = {RELAY_PIN_1, RELAY_PIN_2, RELAY_PIN_3};
+        const uint8_t solenoidPins[NUM_SOLENOIDS] = {SOLENOID_PIN_1, SOLENOID_PIN_2, SOLENOID_PIN_3};
 
         // Timing for HIGH-LOW-HIGH pulse sequence (in milliseconds)
         static const uint32_t PULSE_HIGH_DURATION = 25;       // First HIGH duration

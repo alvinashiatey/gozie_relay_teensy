@@ -1,4 +1,5 @@
 #include "midi_player.h"
+#include "relay_controller.h"
 #include "sd_card_manager.h"
 #include <Audio.h>
 
@@ -17,13 +18,14 @@
 
 // Static member definitions
 MIDIPlayer *MIDIPlayer::instance = nullptr;
+RelayController *MIDIPlayer::relayController = nullptr;
 
 // Add these static members
 const char *MIDIPlayer::midiFiles[MAX_MIDI_FILES] = MIDI_FILE_LIST;
 uint8_t MIDIPlayer::activeMidiFileCount = 0;
 
-MIDIPlayer::MIDIPlayer(SolenoidController *controller)
-    : state(STATE_IDLE), currentTune(activeMidiFileCount), waitStartTime(0), lastEventTime(0), requestedFile(0), solenoidController(controller)
+MIDIPlayer::MIDIPlayer()
+    : state(STATE_IDLE), currentTune(activeMidiFileCount), waitStartTime(0), lastEventTime(0), requestedFile(0)
 {
 }
 
@@ -128,8 +130,8 @@ void MIDIPlayer::handlePlayback(bool isTriggered, bool isSystemReady, uint8_t se
                 break;
 
         case STATE_COOLDOWN:
-                // Wait for cooldown period AND ensure all solenoids are inactive
-                if ((millis() - waitStartTime) >= WAIT_DELAY_MS && solenoidController->allInactive())
+                // Wait for cooldown period
+                if ((millis() - waitStartTime) >= WAIT_DELAY_MS)
                 {
                         state = STATE_IDLE;
                         DBG_SERIAL.println("\nReady for next trigger");
@@ -250,19 +252,8 @@ void MIDIPlayer::listMIDITracks()
                 DBG_SERIAL.print(i);
                 DBG_SERIAL.print(": ");
 
-                // Map tracks to solenoids for user reference
-                if (i < NUM_SOLENOIDS)
-                {
-                        DBG_SERIAL.print("-> Solenoid ");
-                        DBG_SERIAL.print(i + 1);
-                        DBG_SERIAL.print(" (Pin ");
-                        DBG_SERIAL.print(i == 0 ? RELAY_PIN_1 : (i == 1 ? RELAY_PIN_2 : RELAY_PIN_3));
-                        DBG_SERIAL.println(")");
-                }
-                else
-                {
-                        DBG_SERIAL.println("-> Not mapped to solenoid");
-                }
+                // Map tracks to MIDI output
+                DBG_SERIAL.println("-> MIDI output (solenoids controlled by external relays)");
         }
         DBG_SERIAL.println();
 }
@@ -275,6 +266,11 @@ bool MIDIPlayer::isPlaying() const
 void MIDIPlayer::setInstance(MIDIPlayer *inst)
 {
         instance = inst;
+}
+
+void MIDIPlayer::setRelayController(RelayController *controller)
+{
+        relayController = controller;
 }
 
 void MIDIPlayer::midiCallback(midi_event *pev)
@@ -294,13 +290,13 @@ void MIDIPlayer::midiCallback(midi_event *pev)
         }
 #endif
 
-        // Control solenoids based on MIDI tracks and note events
-        if ((pev->data[0] & 0xF0) == 0x90 && pev->size >= 3)
+        // Control solenoids via relay controller based on MIDI tracks and note events
+        if (relayController && (pev->data[0] & 0xF0) == 0x90 && pev->size >= 3)
         { // Note On event
                 uint8_t velocity = pev->data[2];
                 if (velocity > 0)
                 { // Actual note on (velocity > 0)
-                        instance->solenoidController->controlFromMIDI(pev->track, velocity);
+                        relayController->controlFromMIDI(pev->track, velocity);
                 }
         }
 

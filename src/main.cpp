@@ -1,7 +1,7 @@
 /*
  * MIDI File Player for Teensy 4.1
  * Plays MIDI files from SD card with relay-triggered file selection
- * and controls solenoids with HIGH-LOW-HIGH pulse pattern to prevent overheating
+ * Relays control solenoids externally - Teensy only handles MIDI playback
  *
  * Hardware Requirements:
  * - Teensy 4.1
@@ -13,7 +13,6 @@
 
 #include "config.h"
 #include "relay_controller.h"
-#include "solenoid_controller.h"
 #include "midi_player.h"
 #include "sd_card_manager.h"
 #include "proximity_sensor.h"
@@ -25,9 +24,8 @@
 
 // Global objects
 RelayController relayController;
-SolenoidController solenoidController;
 ProximitySensor proximitySensor;
-MIDIPlayer midiPlayer(&solenoidController);
+MIDIPlayer midiPlayer;
 
 void initializeHardware()
 {
@@ -56,7 +54,9 @@ void setup()
         SDCardManager::initialize();
         proximitySensor.initialize();
         relayController.initialize();
-        solenoidController.initialize();
+
+        // Set relay controller reference for MIDI callbacks
+        MIDIPlayer::setRelayController(&relayController);
 
         // Print configuration for verification
         relayController.printConfiguration();
@@ -64,36 +64,14 @@ void setup()
         // Setup MIDI file handling
         midiPlayer.initialize();
 
-        // Final safety check
-        if (!solenoidController.verifyRestStates())
-        {
-                DBG_SERIAL.println("ERROR: Solenoids not in proper rest state");
-                solenoidController.emergencyStop();
-        }
-
-        DBG_SERIAL.println("MIDI Player with Configurable Relay Control ready!");
+        DBG_SERIAL.println("MIDI Player with Relay-Controlled Solenoids ready!");
 }
 
 void loop()
 {
-        static uint32_t lastSafetyCheck = 0;
-        uint32_t currentTime = millis();
-
         // Update all systems
         proximitySensor.update();
         relayController.update();
-        solenoidController.update();
-
-        // Periodic safety check every 5 seconds to force solenoids OFF if needed
-        if (currentTime - lastSafetyCheck > 5000)
-        {
-                if (!solenoidController.verifyRestStates())
-                {
-                        DBG_SERIAL.println("MAIN LOOP SAFETY: Forcing all solenoids OFF");
-                        solenoidController.forceAllOff();
-                }
-                lastSafetyCheck = currentTime;
-        }
 
         // Check for proximity sensor trigger
         bool proximityTriggered = proximitySensor.getTriggeredState();
@@ -106,9 +84,10 @@ void loop()
         bool isTriggered = relayTriggered || proximityTriggered;
         uint8_t selectedFile = relayTriggered ? triggeredFile : 0; // Default to first file for proximity
 
-        bool isSystemReady = solenoidController.isSystemReadyForRetrigger();
+        // Check system readiness using relay controller
+        bool isSystemReady = relayController.isSystemReadyForRetrigger();
 
-        // Reset proximity trigger if system is ready and cooldown has passed
+        // Reset proximity trigger if cooldown has passed
         if (proximitySensor.shouldResetTrigger() && isSystemReady)
         {
                 proximitySensor.resetTrigger();

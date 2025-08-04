@@ -74,6 +74,16 @@ void SolenoidController::initialize()
         DBG_SERIAL.print(SOLENOID_ACTIVE_LOW ? "ACTIVE_LOW" : "ACTIVE_HIGH");
         DBG_SERIAL.println(" logic)");
 
+        // Show pin mapping for clarity
+        DBG_SERIAL.println("Solenoid Output Pin Mapping:");
+        for (uint8_t i = 0; i < NUM_SOLENOIDS; i++)
+        {
+                DBG_SERIAL.print("  Solenoid ");
+                DBG_SERIAL.print(i + 1);
+                DBG_SERIAL.print(" -> Output Pin ");
+                DBG_SERIAL.println(solenoidPins[i]);
+        }
+
         // Verify all are actually OFF
         if (verifyRestStates())
         {

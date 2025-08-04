@@ -13,26 +13,15 @@
 #define SENSOR_CHECK_INTERVAL_MS 100
 #define TRIGGER_COOLDOWN_MS 5000
 
-// Solenoid Relay Configuration
+// Relay Input Configuration
 #define RELAY_PIN_1 2 // Input pin for relay 1 -> knocking.mid
 #define RELAY_PIN_2 3 // Input pin for relay 2 -> knocking2.mid
 #define RELAY_PIN_3 4 // Input pin for relay 3 -> knocking3.mid
-#define NUM_SOLENOIDS 3
 
-// Solenoid Control Logic
-// Set to true if solenoids are OFF when pin is HIGH, ON when pin is LOW (active low)
-// Set to false if solenoids are OFF when pin is LOW, ON when pin is HIGH (active high)
-#define SOLENOID_ACTIVE_LOW true
-
-#define SOLENOID_PULSE_DURATION_MS 100 // Legacy - now using HIGH-LOW-HIGH pulse sequence
-// New pulse timing defined in solenoid_controller.h:
-// - First HIGH: 25ms
-// - LOW: 15ms
-// - Second HIGH: 25ms
-// Total pulse duration: ~65ms (prevents overheating)
-
-// Relay Input Configuration
 #define RELAY_DEBOUNCE_MS 200 // Debounce time for relay inputs
+
+// Note: Solenoids are controlled by the relays themselves, not by the Teensy
+// The Teensy only reads relay input states and plays MIDI files accordingly
 
 // MIDI Configuration
 #define USE_MIDI 1           // 1 = MIDI output, 0 = debug output
@@ -75,8 +64,8 @@ typedef struct
 
 #define NUM_RELAY_MAPPINGS 3
 #define RELAY_MAPPINGS {                          \
-    {RELAY_PIN_2, 0, "Relay 1 -> knocking.mid"},  \
-    {RELAY_PIN_1, 1, "Relay 2 -> knocking2.mid"}, \
+    {RELAY_PIN_1, 0, "Relay 1 -> knocking.mid"},  \
+    {RELAY_PIN_2, 1, "Relay 2 -> knocking2.mid"}, \
     {RELAY_PIN_3, 2, "Relay 3 -> knocking3.mid"}}
 
 // MIDI File List (to be used in midi_player.cpp)
