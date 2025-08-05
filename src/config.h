@@ -58,14 +58,14 @@ typedef struct
     const char *description; // Human-readable description
 } NoteToRelayMapping;
 
-#define NUM_NOTE_MAPPINGS 3
+#define NUM_NOTE_MAPPINGS 6
 #define NOTE_TO_RELAY_MAPPINGS {                          \
     {44, RELAY_PIN_1, 0, "G#2 (MIDI 44) -> Relay Pin 1"}, \
-    {47, RELAY_PIN_2, 0, "B1 (MIDI 47) -> Relay Pin 2"},  \
+    {47, RELAY_PIN_2, 0, "B2 (MIDI 47) -> Relay Pin 2"},  \
     {43, RELAY_PIN_3, 0, "G2 (MIDI 43) -> Relay Pin 3"},  \
-    {42, RELAY_PIN_4, 0, "C4 (MIDI 42) -> Relay Pin 4"},  \
-    {57, RELAY_PIN_5, 0, "A3 (MIDI 57) -> Relay Pin 5"},  \
-    {60, RELAY_PIN_6, 0, "C4 (MIDI 60) -> Relay Pin 6"}}
+    {45, RELAY_PIN_4, 0, "A2 (MIDI 45) -> Relay Pin 4"},  \
+    {46, RELAY_PIN_5, 0, "A#2 (MIDI 46) -> Relay Pin 5"}, \
+    {48, RELAY_PIN_6, 0, "C3 (MIDI 48) -> Relay Pin 6"}}
 
 // MIDI Note Helper Definitions
 #define MIDI_NOTE_C4 60 // Middle C

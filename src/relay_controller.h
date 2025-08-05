@@ -40,7 +40,7 @@ private:
         PulseState relayPinStates[NUM_RELAYS];
         uint32_t relayTimers[NUM_RELAYS];
         uint32_t lastRelayActivation;
-        const uint8_t relayPins[NUM_RELAYS] = {RELAY_PIN_1, RELAY_PIN_2, RELAY_PIN_3};
+        const uint8_t relayPins[NUM_RELAYS] = {RELAY_PIN_1, RELAY_PIN_2, RELAY_PIN_3, RELAY_PIN_4, RELAY_PIN_5, RELAY_PIN_6};
 
         void loadNoteToRelayConfiguration();
 
