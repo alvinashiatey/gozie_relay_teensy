@@ -54,7 +54,7 @@ RelayController::RelayController() : lastRelayActivation(0)
 {
         for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
         {
-                relayStates[i] = HIGH; // Assuming active LOW relays
+                relayInputStates[i] = HIGH; // Assuming active LOW relays
                 lastDebounceTime[i] = 0;
         }
 
@@ -66,36 +66,30 @@ RelayController::RelayController() : lastRelayActivation(0)
         }
 }
 
-void RelayController::loadRelayConfiguration()
+void RelayController::loadNoteToRelayConfiguration()
 {
-        RelayMapping mappings[] = RELAY_MAPPINGS;
-        for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
+        NoteToRelayMapping mappings[] = NOTE_TO_RELAY_MAPPINGS;
+        for (uint8_t i = 0; i < NUM_NOTE_MAPPINGS; i++)
         {
-                relayMappings[i] = mappings[i];
-                relayStates[i] = HIGH; // Assuming active LOW relays
-                lastDebounceTime[i] = 0;
+                noteToRelayMappings[i] = mappings[i];
         }
 }
 
 void RelayController::initialize()
 {
-        loadRelayConfiguration();
+        loadNoteToRelayConfiguration();
 
-        // Initialize relay pins as inputs
+        // Initialize relay input pins (for start/stop triggers)
         for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
         {
-                pinMode(relayMappings[i].pin, INPUT_PULLUP);
-                relayStates[i] = digitalRead(relayMappings[i].pin);
+                pinMode(relayPins[i], INPUT_PULLUP);
+                relayInputStates[i] = digitalRead(relayPins[i]);
 
-                DBG_SERIAL.print("Relay ");
+                DBG_SERIAL.print("Relay input ");
                 DBG_SERIAL.print(i + 1);
                 DBG_SERIAL.print(" on pin ");
-                DBG_SERIAL.print(relayMappings[i].pin);
-                DBG_SERIAL.print(" -> MIDI file index ");
-                DBG_SERIAL.print(relayMappings[i].midiFileIndex);
-                DBG_SERIAL.print(" (");
-                DBG_SERIAL.print(relayMappings[i].description);
-                DBG_SERIAL.println(")");
+                DBG_SERIAL.print(relayPins[i]);
+                DBG_SERIAL.println(" configured for start/stop trigger");
         }
 
         // Initialize relay pins as outputs
@@ -131,8 +125,8 @@ void RelayController::initialize()
                 DBG_SERIAL.println("Rest state verification: FAILED");
         }
 
-        DBG_SERIAL.println("Relay controller with relay control initialized");
-        printConfiguration();
+        DBG_SERIAL.println("Relay controller with note-triggered relay control initialized");
+        printNoteToRelayConfiguration();
 }
 
 void RelayController::update()
@@ -253,20 +247,97 @@ void RelayController::updateRelays()
         }
 }
 
+bool RelayController::checkForStartTrigger()
+{
+        uint32_t currentTime = millis();
+
+        for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
+        {
+                uint8_t currentState = digitalRead(relayPins[i]);
+
+                // Check for state change with debouncing
+                if (currentState != relayInputStates[i] &&
+                    (currentTime - lastDebounceTime[i]) > RELAY_DEBOUNCE_MS)
+                {
+                        relayInputStates[i] = currentState;
+                        lastDebounceTime[i] = currentTime;
+
+                        // Trigger on LOW (assuming active LOW inputs)
+                        if (currentState == LOW)
+                        {
+                                DBG_SERIAL.print("Relay input ");
+                                DBG_SERIAL.print(i + 1);
+                                DBG_SERIAL.println(" triggered playback start");
+                                return true;
+                        }
+                }
+        }
+
+        return false;
+}
+
+void RelayController::controlFromMIDINote(uint8_t note, uint8_t channel, uint8_t velocity)
+{
+        // Find matching note in our mapping
+        for (uint8_t i = 0; i < NUM_NOTE_MAPPINGS; i++)
+        {
+                if (noteToRelayMappings[i].note == note &&
+                    (noteToRelayMappings[i].channel == channel || noteToRelayMappings[i].channel == 255))
+                {
+                        if (velocity > 0) // Note ON
+                        {
+                                // Find relay index from pin
+                                for (uint8_t j = 0; j < NUM_RELAYS; j++)
+                                {
+                                        if (relayPins[j] == noteToRelayMappings[i].relayPin)
+                                        {
+                                                triggerPulse(j);
+                                                DBG_SERIAL.print("MIDI Note ");
+                                                DBG_SERIAL.print(note);
+                                                DBG_SERIAL.print(" (");
+                                                DBG_SERIAL.print(noteToRelayMappings[i].description);
+                                                DBG_SERIAL.print(") triggered relay ");
+                                                DBG_SERIAL.println(j + 1);
+                                                break;
+                                        }
+                                }
+                        }
+                        break;
+                }
+        }
+}
+
+void RelayController::printNoteToRelayConfiguration()
+{
+        DBG_SERIAL.println("MIDI Note to Relay Mapping:");
+        for (uint8_t i = 0; i < NUM_NOTE_MAPPINGS; i++)
+        {
+                DBG_SERIAL.print("  ");
+                DBG_SERIAL.print(noteToRelayMappings[i].description);
+                DBG_SERIAL.print(" (Note ");
+                DBG_SERIAL.print(noteToRelayMappings[i].note);
+                DBG_SERIAL.print(", Channel ");
+                DBG_SERIAL.print(noteToRelayMappings[i].channel);
+                DBG_SERIAL.print(", Pin ");
+                DBG_SERIAL.print(noteToRelayMappings[i].relayPin);
+                DBG_SERIAL.println(")");
+        }
+}
+
 uint8_t RelayController::checkForTriggeredRelay()
 {
         uint32_t currentTime = millis();
 
         for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
         {
-                uint8_t currentState = digitalRead(relayMappings[i].pin);
+                uint8_t currentState = digitalRead(relayPins[i]);
 
                 // Check for state change with debouncing
-                if (currentState != relayStates[i] &&
+                if (currentState != relayInputStates[i] &&
                     (currentTime - lastDebounceTime[i]) > RELAY_DEBOUNCE_MS)
                 {
 
-                        relayStates[i] = currentState;
+                        relayInputStates[i] = currentState;
                         lastDebounceTime[i] = currentTime;
 
                         // Trigger on LOW (assuming active LOW relays)
@@ -274,8 +345,8 @@ uint8_t RelayController::checkForTriggeredRelay()
                         {
                                 DBG_SERIAL.print("Relay ");
                                 DBG_SERIAL.print(i + 1);
-                                DBG_SERIAL.print(" triggered -> MIDI file index ");
-                                DBG_SERIAL.println(relayMappings[i].midiFileIndex);
+                                DBG_SERIAL.print(" triggered -> LEGACY MODE: returning file index ");
+                                DBG_SERIAL.println(i);
 
                                 // Also trigger the corresponding relay
                                 if (i < NUM_RELAYS)
@@ -285,7 +356,7 @@ uint8_t RelayController::checkForTriggeredRelay()
                                         DBG_SERIAL.println(i + 1);
                                 }
 
-                                return relayMappings[i].midiFileIndex;
+                                return i; // Return simple index for legacy compatibility
                         }
                 }
         }
@@ -295,18 +366,14 @@ uint8_t RelayController::checkForTriggeredRelay()
 
 void RelayController::printConfiguration()
 {
-        DBG_SERIAL.println("Relay to MIDI File Mapping:");
+        DBG_SERIAL.println("LEGACY: Relay Input Configuration (for start/stop triggers):");
         for (uint8_t i = 0; i < NUM_RELAY_MAPPINGS; i++)
         {
-                DBG_SERIAL.print("  Relay ");
+                DBG_SERIAL.print("  Relay Input ");
                 DBG_SERIAL.print(i + 1);
                 DBG_SERIAL.print(" (Pin ");
-                DBG_SERIAL.print(relayMappings[i].pin);
-                DBG_SERIAL.print(") -> MIDI file index ");
-                DBG_SERIAL.print(relayMappings[i].midiFileIndex);
-                DBG_SERIAL.print(" (");
-                DBG_SERIAL.print(relayMappings[i].description);
-                DBG_SERIAL.println(")");
+                DBG_SERIAL.print(relayPins[i]);
+                DBG_SERIAL.println(") -> Start/Stop Trigger");
         }
 }
 

@@ -46,9 +46,6 @@ void setup()
 {
         initializeHardware();
 
-        // Initialize MIDI file configuration first
-        MIDIPlayer::initializeMidiFileList();
-
         // Initialize all modules
         midiPlayer.initializeMIDI();
         SDCardManager::initialize();
@@ -58,13 +55,16 @@ void setup()
         // Set relay controller reference for MIDI callbacks
         MIDIPlayer::setRelayController(&relayController);
 
+        // Set master MIDI file
+        MIDIPlayer::setMasterMidiFile(MASTER_MIDI_FILE);
+
         // Print configuration for verification
-        relayController.printConfiguration();
+        relayController.printNoteToRelayConfiguration();
 
         // Setup MIDI file handling
         midiPlayer.initialize();
 
-        DBG_SERIAL.println("MIDI Player with Relay-Controlled Solenoids ready!");
+        DBG_SERIAL.println("MIDI Player with Note-Triggered Relays ready!");
 }
 
 void loop()
@@ -73,18 +73,12 @@ void loop()
         proximitySensor.update();
         relayController.update();
 
-        // Check for proximity sensor trigger
+        // Check for triggers
         bool proximityTriggered = proximitySensor.getTriggeredState();
+        bool relayTriggered = relayController.checkForStartTrigger();
+        bool isTriggered = proximityTriggered || relayTriggered;
 
-        // Check for relay triggers (takes priority over proximity)
-        uint8_t triggeredFile = relayController.checkForTriggeredRelay();
-        bool relayTriggered = (triggeredFile != 255);
-
-        // Determine trigger source and file to play
-        bool isTriggered = relayTriggered || proximityTriggered;
-        uint8_t selectedFile = relayTriggered ? triggeredFile : 0; // Default to first file for proximity
-
-        // Check system readiness using relay controller
+        // Check system readiness
         bool isSystemReady = relayController.isSystemReadyForRetrigger();
 
         // Reset proximity trigger if cooldown has passed
@@ -93,6 +87,6 @@ void loop()
                 proximitySensor.resetTrigger();
         }
 
-        // Handle playback with specific file selection
-        midiPlayer.handlePlayback(isTriggered, isSystemReady, selectedFile);
+        // Handle playback (simplified - no file selection)
+        midiPlayer.handlePlayback(isTriggered, isSystemReady);
 }

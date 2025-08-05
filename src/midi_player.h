@@ -23,30 +23,35 @@ class MIDIPlayer
 private:
         MD_MIDIFile SMF;
         PlaybackState state;
-        uint16_t currentTune;
         uint32_t waitStartTime;
         uint32_t lastEventTime; // Track timing for proper playback speed
-        uint8_t requestedFile;  // Which file was requested to play
 
-        // Remove hardcoded TUNE_LIST
-        static const char *midiFiles[MAX_MIDI_FILES];
-        static uint8_t activeMidiFileCount;
+        // Single file support - remove multi-file complexity
+        static const char *masterMidiFile;
         static class RelayController *relayController; // Reference to relay controller for solenoid control
 
         void midiSilence();
-        bool loadNextSong();
-        void loadConfiguration();
+        bool loadMasterSong(); // Replace loadNextSong/loadSpecificSong
 
 public:
         MIDIPlayer();
         void initialize();
         void initializeMIDI();
-        void handlePlayback(bool isTriggered, bool isSystemReady, uint8_t selectedFile = 0);
+
+        // Simplified playback - no file selection needed
+        void handlePlayback(bool isTriggered, bool isSystemReady);
+
         bool isPlaying() const;
-        void listMIDITracks();                                       // List available tracks in current MIDI file
-        bool loadSpecificSong(uint8_t fileIndex);                    // Load a specific MIDI file by index
-        static void initializeMidiFileList();                        // Initialize MIDI file configuration
+        void listMIDITracks(); // List available tracks in current MIDI file
+
+        // Static setup methods
         static void setRelayController(RelayController *controller); // Set relay controller reference
+        static void setMasterMidiFile(const char *filename);
+
+        // Legacy methods (for backward compatibility during migration)
+        void handlePlayback(bool isTriggered, bool isSystemReady, uint8_t selectedFile); // LEGACY: overload with file selection
+        bool loadSpecificSong(uint8_t fileIndex);                                        // LEGACY: Load a specific MIDI file by index
+        static void initializeMidiFileList();                                            // LEGACY: Initialize MIDI file configuration
 
         // Static callback functions
         static void midiCallback(midi_event *pev);

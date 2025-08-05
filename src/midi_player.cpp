@@ -19,13 +19,10 @@
 // Static member definitions
 MIDIPlayer *MIDIPlayer::instance = nullptr;
 RelayController *MIDIPlayer::relayController = nullptr;
-
-// Add these static members
-const char *MIDIPlayer::midiFiles[MAX_MIDI_FILES] = MIDI_FILE_LIST;
-uint8_t MIDIPlayer::activeMidiFileCount = 0;
+const char *MIDIPlayer::masterMidiFile = MASTER_MIDI_FILE;
 
 MIDIPlayer::MIDIPlayer()
-    : state(STATE_IDLE), currentTune(activeMidiFileCount), waitStartTime(0), lastEventTime(0), requestedFile(0)
+    : state(STATE_IDLE), waitStartTime(0), lastEventTime(0)
 {
 }
 
@@ -36,7 +33,8 @@ void MIDIPlayer::initialize()
         SDCardManager::setupMIDIFile(SMF);
         setInstance(this);
 
-        DBG_SERIAL.println("MIDI Player initialized");
+        DBG_SERIAL.print("MIDI Player initialized with master file: ");
+        DBG_SERIAL.println(masterMidiFile);
 }
 
 void MIDIPlayer::initializeMIDI()
@@ -49,49 +47,27 @@ void MIDIPlayer::initializeMIDI()
 #endif
 }
 
-void MIDIPlayer::handlePlayback(bool isTriggered, bool isSystemReady, uint8_t selectedFile)
+void MIDIPlayer::handlePlayback(bool isTriggered, bool isSystemReady)
 {
-        // Debug output for troubleshooting
-        static uint32_t lastDebugPrint = 0;
-        uint32_t currentTime = millis();
-
-        if ((currentTime - lastDebugPrint) > 3000 && isTriggered) // Print every 3 seconds when triggered
-        {
-                DBG_SERIAL.print("MIDI Player State: ");
-                DBG_SERIAL.print(state);
-                DBG_SERIAL.print(", Triggered: ");
-                DBG_SERIAL.print(isTriggered);
-                DBG_SERIAL.print(", SystemReady: ");
-                DBG_SERIAL.print(isSystemReady);
-                DBG_SERIAL.print(", Selected File: ");
-                DBG_SERIAL.println(selectedFile);
-                lastDebugPrint = currentTime;
-        }
-
         switch (state)
         {
         case STATE_IDLE:
-                // Wait for proximity trigger - only allow if system is ready
                 if (isTriggered && isSystemReady)
                 {
                         state = STATE_TRIGGERED;
-                        requestedFile = selectedFile; // Store which file to play
-                        DEBUGS("\nProximity detected - preparing to play");
+                        DEBUGS("\nPlayback triggered - loading master song");
                 }
                 break;
 
         case STATE_TRIGGERED:
-                DBG_SERIAL.println("\nLoading requested song");
-
-                if (loadSpecificSong(requestedFile))
+                if (loadMasterSong())
                 {
                         state = STATE_PLAYING;
-                        lastEventTime = millis(); // Reset timing for new song
-                        DBG_SERIAL.println("\nPLAYING");
+                        lastEventTime = millis();
+                        DBG_SERIAL.println("\nPLAYING MASTER SONG");
                 }
                 else
                 {
-                        // Load failed, wait before retry
                         waitStartTime = millis();
                         state = STATE_COOLDOWN;
                         DBG_SERIAL.println("\nCOOLDOWN (load failed)");
@@ -99,18 +75,14 @@ void MIDIPlayer::handlePlayback(bool isTriggered, bool isSystemReady, uint8_t se
                 break;
 
         case STATE_PLAYING:
-                // Respect MIDI timing - only process events at the right time
+                // Same event processing logic
                 if (!SMF.isEOF())
                 {
-                        // The MD_MIDIFile library handles timing internally
-                        // We just need to call getNextEvent() at regular intervals
-                        // but not too frequently to avoid rushing
                         uint32_t currentTime = millis();
-                        if ((currentTime - lastEventTime) >= 1) // Minimum 1ms between checks
+                        if ((currentTime - lastEventTime) >= 1)
                         {
                                 if (SMF.getNextEvent())
                                 {
-                                        // Process MIDI events - solenoids controlled via midiCallback
                                         lastEventTime = currentTime;
                                 }
                         }
@@ -130,7 +102,6 @@ void MIDIPlayer::handlePlayback(bool isTriggered, bool isSystemReady, uint8_t se
                 break;
 
         case STATE_COOLDOWN:
-                // Wait for cooldown period
                 if ((millis() - waitStartTime) >= WAIT_DELAY_MS)
                 {
                         state = STATE_IDLE;
@@ -144,18 +115,20 @@ void MIDIPlayer::handlePlayback(bool isTriggered, bool isSystemReady, uint8_t se
         }
 }
 
-bool MIDIPlayer::loadNextSong()
+void MIDIPlayer::handlePlayback(bool isTriggered, bool isSystemReady, uint8_t selectedFile)
 {
-        currentTune++;
-        if (currentTune >= activeMidiFileCount)
-        {
-                currentTune = 0;
-        }
+        // Legacy overload - redirect to new simplified method
+        // selectedFile parameter is ignored in new system
+        DBG_SERIAL.println("LEGACY: Using file-based playback method - redirecting to note-based system");
+        handlePlayback(isTriggered, isSystemReady);
+}
 
-        DBG_SERIAL.print("\nLoading: ");
-        DBG_SERIAL.print(midiFiles[currentTune]);
+bool MIDIPlayer::loadMasterSong()
+{
+        DBG_SERIAL.print("\nLoading master song: ");
+        DBG_SERIAL.println(masterMidiFile);
 
-        int result = SMF.load(midiFiles[currentTune]);
+        int result = SMF.load(masterMidiFile);
         if (result != MD_MIDIFile::E_OK)
         {
                 DBG_SERIAL.print(" - Load error: ");
@@ -181,47 +154,11 @@ bool MIDIPlayer::loadNextSong()
 
 bool MIDIPlayer::loadSpecificSong(uint8_t fileIndex)
 {
-        // Validate file index
-        if (fileIndex >= activeMidiFileCount)
-        {
-                DBG_SERIAL.print("Invalid file index: ");
-                DBG_SERIAL.print(fileIndex);
-                DBG_SERIAL.print(" (max: ");
-                DBG_SERIAL.print(activeMidiFileCount - 1);
-                DBG_SERIAL.println(")");
-                return false;
-        }
-
-        currentTune = fileIndex; // Set to specific file
-
-        DBG_SERIAL.print("\nLoading specific file: ");
-        DBG_SERIAL.print(midiFiles[currentTune]);
-        DBG_SERIAL.print(" (index ");
+        // LEGACY method - redirect to loadMasterSong regardless of fileIndex
+        DBG_SERIAL.print("LEGACY: loadSpecificSong called with index ");
         DBG_SERIAL.print(fileIndex);
-        DBG_SERIAL.println(")");
-
-        int result = SMF.load(midiFiles[currentTune]);
-        if (result != MD_MIDIFile::E_OK)
-        {
-                DBG_SERIAL.print(" - Load error: ");
-                DBG_SERIAL.print(result);
-                return false;
-        }
-
-        DBG_SERIAL.println(" - Success");
-
-        // Display MIDI file information
-        DBG_SERIAL.print("MIDI Format: ");
-        DBG_SERIAL.println(SMF.getFormat());
-        DBG_SERIAL.print("Number of tracks: ");
-        DBG_SERIAL.println(SMF.getTrackCount());
-        DBG_SERIAL.print("Ticks per quarter note: ");
-        DBG_SERIAL.println(SMF.getTicksPerQuarterNote());
-
-        // List track information
-        listMIDITracks();
-
-        return true;
+        DBG_SERIAL.println(" - using loadMasterSong instead");
+        return loadMasterSong();
 }
 
 void MIDIPlayer::midiSilence()
@@ -252,8 +189,8 @@ void MIDIPlayer::listMIDITracks()
                 DBG_SERIAL.print(i);
                 DBG_SERIAL.print(": ");
 
-                // Map tracks to MIDI output
-                DBG_SERIAL.println("-> MIDI output (solenoids controlled by external relays)");
+                // Map tracks to note-based relay control
+                DBG_SERIAL.println("-> Note-based relay control (see note mappings)");
         }
         DBG_SERIAL.println();
 }
@@ -273,6 +210,13 @@ void MIDIPlayer::setRelayController(RelayController *controller)
         relayController = controller;
 }
 
+void MIDIPlayer::setMasterMidiFile(const char *filename)
+{
+        masterMidiFile = filename;
+        DBG_SERIAL.print("Master MIDI file set to: ");
+        DBG_SERIAL.println(masterMidiFile);
+}
+
 void MIDIPlayer::midiCallback(midi_event *pev)
 {
         if (!pev || !instance)
@@ -290,28 +234,24 @@ void MIDIPlayer::midiCallback(midi_event *pev)
         }
 #endif
 
-        // Control solenoids via relay controller based on MIDI tracks and note events
+        // NEW: Control relays based on specific MIDI notes
         if (relayController && (pev->data[0] & 0xF0) == 0x90 && pev->size >= 3)
-        { // Note On event
+        {
+                uint8_t note = pev->data[1];
                 uint8_t velocity = pev->data[2];
-                if (velocity > 0)
-                { // Actual note on (velocity > 0)
-                        relayController->controlFromMIDI(pev->track, velocity);
-                }
+
+                // Use note-based control instead of track-based
+                relayController->controlFromMIDINote(note, pev->channel, velocity);
         }
 
 #if !USE_MIDI
         // Debug output
-        DEBUG("\nT");
-        DEBUG(pev->track);
-        DEBUG(" Ch");
+        DEBUG("\nCh");
         DEBUG(pev->channel + 1);
-        DEBUG(" Data:");
-        for (uint8_t i = 0; i < pev->size; i++)
-        {
-                DEBUG(" ");
-                DEBUGX(pev->data[i]);
-        }
+        DEBUG(" Note:");
+        DEBUG(pev->data[1]);
+        DEBUG(" Vel:");
+        DEBUG(pev->data[2]);
 #endif
 }
 
@@ -340,30 +280,8 @@ void MIDIPlayer::sysexCallback(sysex_event *pev)
 
 void MIDIPlayer::initializeMidiFileList()
 {
-        // Count non-empty file entries
-        activeMidiFileCount = 0;
-        for (uint8_t i = 0; i < MAX_MIDI_FILES; i++)
-        {
-                if (strlen(midiFiles[i]) > 0)
-                {
-                        activeMidiFileCount++;
-                }
-                else
-                {
-                        break; // Stop at first empty entry
-                }
-        }
-
-        DBG_SERIAL.print("Loaded ");
-        DBG_SERIAL.print(activeMidiFileCount);
-        DBG_SERIAL.println(" MIDI files from configuration");
-
-        // Print loaded files for verification
-        for (uint8_t i = 0; i < activeMidiFileCount; i++)
-        {
-                DBG_SERIAL.print("  File ");
-                DBG_SERIAL.print(i);
-                DBG_SERIAL.print(": ");
-                DBG_SERIAL.println(midiFiles[i]);
-        }
+        // LEGACY method - now just prints a message
+        DBG_SERIAL.println("LEGACY: initializeMidiFileList called - note-based system doesn't use file lists");
+        DBG_SERIAL.print("Using master file: ");
+        DBG_SERIAL.println(masterMidiFile);
 }

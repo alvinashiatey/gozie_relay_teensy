@@ -29,17 +29,20 @@ enum PulseState
 class RelayController
 {
 private:
-        RelayMapping relayMappings[NUM_RELAY_MAPPINGS];
-        uint8_t relayStates[NUM_RELAY_MAPPINGS];
+        // Replace relay-to-file mappings with note-to-relay mappings
+        NoteToRelayMapping noteToRelayMappings[NUM_NOTE_MAPPINGS];
+
+        // Keep existing relay input state tracking for start/stop triggers
+        uint8_t relayInputStates[NUM_RELAY_MAPPINGS];
         uint32_t lastDebounceTime[NUM_RELAY_MAPPINGS];
 
-        // Relay control state
+        // Keep existing pulse control
         PulseState relayPinStates[NUM_RELAYS];
         uint32_t relayTimers[NUM_RELAYS];
         uint32_t lastRelayActivation;
         const uint8_t relayPins[NUM_RELAYS] = {RELAY_PIN_1, RELAY_PIN_2, RELAY_PIN_3};
 
-        void loadRelayConfiguration();
+        void loadNoteToRelayConfiguration();
 
         // Relay control helper functions
         void setRelayON(uint8_t pin);
@@ -56,11 +59,17 @@ public:
         RelayController();
         void initialize();
         void update();
-        uint8_t checkForTriggeredRelay(); // Returns MIDI file index, or 255 if none triggered
-        void printConfiguration();
 
-        // Relay control from MIDI
-        void controlFromMIDI(uint8_t track, uint8_t velocity);
+        // Updated methods
+        bool checkForStartTrigger();                                               // Returns true if any relay triggered (replaces file selection)
+        void controlFromMIDINote(uint8_t note, uint8_t channel, uint8_t velocity); // NEW: Note-based control
+        void printNoteToRelayConfiguration();                                      // NEW: Print note mappings
+
+        // Legacy methods (for backward compatibility during migration)
+        uint8_t checkForTriggeredRelay();                      // DEPRECATED: Returns MIDI file index, or 255 if none triggered
+        void printConfiguration();                             // DEPRECATED: Use printNoteToRelayConfiguration instead
+        void controlFromMIDI(uint8_t track, uint8_t velocity); // DEPRECATED but keep for compatibility
+
         bool isSystemReadyForRetrigger() const;
 };
 

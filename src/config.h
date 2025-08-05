@@ -43,18 +43,44 @@
 #define MAX_FILENAME_LENGTH 64   // Maximum MIDI filename length
 #define MAX_DEBUG_SYSEX_BYTES 16 // Maximum SysEx bytes to show in debug
 
-// MIDI File Configuration
-#define MAX_MIDI_FILES 8
-#define MIDI_FILE_1 "knocking.mid"
-#define MIDI_FILE_2 "knocking2.mid"
-#define MIDI_FILE_3 "knocking3.mid"
-#define MIDI_FILE_4 "knocking4.mid" // Add more as needed
-#define MIDI_FILE_5 "song5.mid"
-#define MIDI_FILE_6 "song6.mid"
-#define MIDI_FILE_7 "song7.mid"
-#define MIDI_FILE_8 "song8.mid"
+// Single MIDI File Configuration
+#define MASTER_MIDI_FILE "knocking4.mid"
 
-// Relay Pin to MIDI File Mapping
+// MIDI Note to Relay Pin Mapping
+typedef struct
+{
+    uint8_t note;            // MIDI note number (0-127)
+    uint8_t relayPin;        // Physical relay output pin
+    uint8_t channel;         // MIDI channel (0-15, optional filtering)
+    const char *description; // Human-readable description
+} NoteToRelayMapping;
+
+#define NUM_NOTE_MAPPINGS 3
+#define NOTE_TO_RELAY_MAPPINGS {                         \
+    {60, RELAY_PIN_1, 0, "C4 (MIDI 60) -> Relay Pin 1"}, \
+    {57, RELAY_PIN_2, 0, "A3 (MIDI 57) -> Relay Pin 2"}, \
+    {31, RELAY_PIN_3, 0, "G1 (MIDI 31) -> Relay Pin 3"}}
+
+// MIDI Note Helper Definitions
+#define MIDI_NOTE_C4 60 // Middle C
+#define MIDI_NOTE_A3 57 // A below middle C
+#define MIDI_NOTE_G1 31 // Low G
+
+// Trigger Mode Configuration
+typedef enum
+{
+    TRIGGER_MODE_PROXIMITY,   // Proximity sensor starts/stops playback
+    TRIGGER_MODE_RELAY_START, // Any relay input starts playback
+    TRIGGER_MODE_CONTINUOUS   // Continuous playback, relays just control notes
+} TriggerMode;
+
+#define DEFAULT_TRIGGER_MODE TRIGGER_MODE_PROXIMITY
+
+// Relay Input Configuration (now used for start/stop triggers)
+// Any relay can trigger playback start
+#define RELAY_TRIGGER_ANY true // true = any relay starts playback, false = specific relay mapping
+
+// Legacy support structure (for backward compatibility during migration)
 typedef struct
 {
     uint8_t pin;
@@ -63,15 +89,6 @@ typedef struct
 } RelayMapping;
 
 #define NUM_RELAY_MAPPINGS 3
-#define RELAY_MAPPINGS {                          \
-    {RELAY_PIN_1, 0, "Relay 1 -> knocking.mid"},  \
-    {RELAY_PIN_2, 1, "Relay 2 -> knocking2.mid"}, \
-    {RELAY_PIN_3, 2, "Relay 3 -> knocking3.mid"}}
-
-// MIDI File List (to be used in midi_player.cpp)
-#define MIDI_FILE_LIST {                                \
-    MIDI_FILE_1, MIDI_FILE_2, MIDI_FILE_3, MIDI_FILE_4, \
-    MIDI_FILE_5, MIDI_FILE_6, MIDI_FILE_7, MIDI_FILE_8}
 
 // Error Codes
 enum ErrorCode
