@@ -48,7 +48,7 @@
 #define MIDI_FILE_1 "knocking.mid"
 #define MIDI_FILE_2 "knocking2.mid"
 #define MIDI_FILE_3 "knocking3.mid"
-#define MIDI_FILE_4 "silence.mid" // Add more as needed
+#define MIDI_FILE_4 "knocking4.mid" // Add more as needed
 #define MIDI_FILE_5 "song5.mid"
 #define MIDI_FILE_6 "song6.mid"
 #define MIDI_FILE_7 "song7.mid"
@@ -57,9 +57,9 @@
 // Relay Pin to MIDI File Mapping
 typedef struct
 {
-        uint8_t pin;
-        uint8_t midiFileIndex; // 0-based index into MIDI file array
-        const char *description;
+    uint8_t pin;
+    uint8_t midiFileIndex; // 0-based index into MIDI file array
+    const char *description;
 } RelayMapping;
 
 #define NUM_RELAY_MAPPINGS 3
@@ -76,11 +76,11 @@ typedef struct
 // Error Codes
 enum ErrorCode
 {
-        ERROR_NONE = 0,
-        ERROR_SD_INIT_FAILED,
-        ERROR_MIDI_FILE_LOAD_FAILED,
-        ERROR_MIDI_FILE_CORRUPT,
-        ERROR_NO_FILES_FOUND
+    ERROR_NONE = 0,
+    ERROR_SD_INIT_FAILED,
+    ERROR_MIDI_FILE_LOAD_FAILED,
+    ERROR_MIDI_FILE_CORRUPT,
+    ERROR_NO_FILES_FOUND
 };
 
 #endif // CONFIG_H

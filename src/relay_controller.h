@@ -4,7 +4,7 @@
 #include <Arduino.h>
 #include "config.h"
 
-// Pulse sequence states for solenoid control
+// Pulse sequence states for relay control
 enum PulseState
 {
         PULSE_IDLE,
@@ -13,18 +13,18 @@ enum PulseState
         PULSE_SECOND_HIGH
 };
 
-// Pulse timing constants (from solenoid_controller.h)
+// Pulse timing constants (from relay_controller.h)
 #define PULSE_HIGH_DURATION 25       // First HIGH duration (ms)
 #define PULSE_LOW_DURATION 15        // LOW duration (ms)
 #define PULSE_FINAL_HIGH_DURATION 25 // Second HIGH duration (ms)
 
-// Solenoid Control Logic
-// Set to true if solenoids are OFF when pin is HIGH, ON when pin is LOW (active low)
-// Set to false if solenoids are OFF when pin is LOW, ON when pin is HIGH (active high)
-#define SOLENOID_ACTIVE_LOW true
+// Relay Control Logic
+// Set to true if relays are OFF when pin is HIGH, ON when pin is LOW (active low)
+// Set to false if relays are OFF when pin is LOW, ON when pin is HIGH (active high)
+#define RELAY_ACTIVE_LOW true
 
-// Solenoid Output Pins (same as relay pins for direct control)
-#define NUM_SOLENOIDS 3
+// Relay Output Pins (same as relay pins for direct control)
+#define NUM_RELAYS 3
 
 class RelayController
 {
@@ -33,21 +33,21 @@ private:
         uint8_t relayStates[NUM_RELAY_MAPPINGS];
         uint32_t lastDebounceTime[NUM_RELAY_MAPPINGS];
 
-        // Solenoid control state
-        PulseState solenoidStates[NUM_SOLENOIDS];
-        uint32_t solenoidTimers[NUM_SOLENOIDS];
-        uint32_t lastSolenoidActivation;
-        const uint8_t solenoidPins[NUM_SOLENOIDS] = {RELAY_PIN_1, RELAY_PIN_2, RELAY_PIN_3};
+        // Relay control state
+        PulseState relayPinStates[NUM_RELAYS];
+        uint32_t relayTimers[NUM_RELAYS];
+        uint32_t lastRelayActivation;
+        const uint8_t relayPins[NUM_RELAYS] = {RELAY_PIN_1, RELAY_PIN_2, RELAY_PIN_3};
 
         void loadRelayConfiguration();
 
-        // Solenoid control helper functions
-        void setSolenoidON(uint8_t pin);
-        void setSolenoidOFF(uint8_t pin);
-        bool isSolenoidOFF(uint8_t pin) const;
-        void triggerPulse(uint8_t solenoidIndex);
-        void updateSolenoids();
-        bool allSolenoidsInactive() const;
+        // Relay control helper functions
+        void setRelayON(uint8_t pin);
+        void setRelayOFF(uint8_t pin);
+        bool isRelayOFF(uint8_t pin) const;
+        void triggerPulse(uint8_t relayIndex);
+        void updateRelays();
+        bool allRelaysInactive() const;
         void emergencyStop();
         bool verifyRestStates() const;
         void forceAllOff();
@@ -59,7 +59,7 @@ public:
         uint8_t checkForTriggeredRelay(); // Returns MIDI file index, or 255 if none triggered
         void printConfiguration();
 
-        // Solenoid control from MIDI
+        // Relay control from MIDI
         void controlFromMIDI(uint8_t track, uint8_t velocity);
         bool isSystemReadyForRetrigger() const;
 };
