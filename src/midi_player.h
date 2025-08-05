@@ -27,11 +27,11 @@ private:
         uint32_t lastEventTime; // Track timing for proper playback speed
 
         // Single file support - remove multi-file complexity
-        static const char *masterMidiFile;
+        static const char* masterMidiFile;
         static class RelayController *relayController; // Reference to relay controller for solenoid control
 
         void midiSilence();
-        bool loadMasterSong(); // Replace loadNextSong/loadSpecificSong
+        bool loadMasterSong();  // Replace loadNextSong/loadSpecificSong
 
 public:
         MIDIPlayer();
@@ -42,16 +42,17 @@ public:
         void handlePlayback(bool isTriggered, bool isSystemReady);
 
         bool isPlaying() const;
-        void listMIDITracks(); // List available tracks in current MIDI file
+        void listMIDITracks();                                       // List available tracks in current MIDI file
+        void analyzeMidiFileNotes(); // NEW: Analyze and log all notes in MIDI file
 
         // Static setup methods
         static void setRelayController(RelayController *controller); // Set relay controller reference
-        static void setMasterMidiFile(const char *filename);
+        static void setMasterMidiFile(const char* filename);
 
         // Legacy methods (for backward compatibility during migration)
         void handlePlayback(bool isTriggered, bool isSystemReady, uint8_t selectedFile); // LEGACY: overload with file selection
-        bool loadSpecificSong(uint8_t fileIndex);                                        // LEGACY: Load a specific MIDI file by index
-        static void initializeMidiFileList();                                            // LEGACY: Initialize MIDI file configuration
+        bool loadSpecificSong(uint8_t fileIndex);                    // LEGACY: Load a specific MIDI file by index
+        static void initializeMidiFileList();                        // LEGACY: Initialize MIDI file configuration
 
         // Static callback functions
         static void midiCallback(midi_event *pev);

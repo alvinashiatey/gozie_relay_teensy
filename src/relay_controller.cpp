@@ -278,12 +278,32 @@ bool RelayController::checkForStartTrigger()
 
 void RelayController::controlFromMIDINote(uint8_t note, uint8_t channel, uint8_t velocity)
 {
+        DBG_SERIAL.print("RelayController::controlFromMIDINote called - Note:");
+        DBG_SERIAL.print(note);
+        DBG_SERIAL.print(" Channel:");
+        DBG_SERIAL.print(channel);
+        DBG_SERIAL.print(" Velocity:");
+        DBG_SERIAL.println(velocity);
+
         // Find matching note in our mapping
+        bool noteFound = false;
         for (uint8_t i = 0; i < NUM_NOTE_MAPPINGS; i++)
         {
+                DBG_SERIAL.print("Checking mapping ");
+                DBG_SERIAL.print(i);
+                DBG_SERIAL.print(": Note ");
+                DBG_SERIAL.print(noteToRelayMappings[i].note);
+                DBG_SERIAL.print(" Channel ");
+                DBG_SERIAL.print(noteToRelayMappings[i].channel);
+                DBG_SERIAL.print(" Pin ");
+                DBG_SERIAL.println(noteToRelayMappings[i].relayPin);
+
                 if (noteToRelayMappings[i].note == note &&
                     (noteToRelayMappings[i].channel == channel || noteToRelayMappings[i].channel == 255))
                 {
+                        noteFound = true;
+                        DBG_SERIAL.println("MATCH FOUND!");
+
                         if (velocity > 0) // Note ON
                         {
                                 // Find relay index from pin
@@ -291,6 +311,8 @@ void RelayController::controlFromMIDINote(uint8_t note, uint8_t channel, uint8_t
                                 {
                                         if (relayPins[j] == noteToRelayMappings[i].relayPin)
                                         {
+                                                DBG_SERIAL.print("Triggering relay ");
+                                                DBG_SERIAL.println(j + 1);
                                                 triggerPulse(j);
                                                 DBG_SERIAL.print("MIDI Note ");
                                                 DBG_SERIAL.print(note);
@@ -305,14 +327,27 @@ void RelayController::controlFromMIDINote(uint8_t note, uint8_t channel, uint8_t
                         break;
                 }
         }
+
+        if (!noteFound)
+        {
+                DBG_SERIAL.print("No mapping found for MIDI note ");
+                DBG_SERIAL.print(note);
+                DBG_SERIAL.print(" on channel ");
+                DBG_SERIAL.println(channel);
+        }
 }
 
 void RelayController::printNoteToRelayConfiguration()
 {
         DBG_SERIAL.println("MIDI Note to Relay Mapping:");
+        DBG_SERIAL.print("Number of mappings: ");
+        DBG_SERIAL.println(NUM_NOTE_MAPPINGS);
+
         for (uint8_t i = 0; i < NUM_NOTE_MAPPINGS; i++)
         {
-                DBG_SERIAL.print("  ");
+                DBG_SERIAL.print("  Mapping ");
+                DBG_SERIAL.print(i);
+                DBG_SERIAL.print(": ");
                 DBG_SERIAL.print(noteToRelayMappings[i].description);
                 DBG_SERIAL.print(" (Note ");
                 DBG_SERIAL.print(noteToRelayMappings[i].note);
@@ -321,6 +356,15 @@ void RelayController::printNoteToRelayConfiguration()
                 DBG_SERIAL.print(", Pin ");
                 DBG_SERIAL.print(noteToRelayMappings[i].relayPin);
                 DBG_SERIAL.println(")");
+        }
+
+        DBG_SERIAL.println("Relay pins configuration:");
+        for (uint8_t i = 0; i < NUM_RELAYS; i++)
+        {
+                DBG_SERIAL.print("  Relay ");
+                DBG_SERIAL.print(i + 1);
+                DBG_SERIAL.print(" uses pin ");
+                DBG_SERIAL.println(relayPins[i]);
         }
 }
 
@@ -405,10 +449,6 @@ void RelayController::triggerPulse(uint8_t relayIndex)
 
 void RelayController::controlFromMIDI(uint8_t track, uint8_t velocity)
 {
-        // Map MIDI tracks to relays
-        // Track 0 -> relay 1
-        // Track 1 -> relay 2
-        // Track 2 -> relay 3
 
         if (track < NUM_RELAYS && velocity > 0)
         {
@@ -435,7 +475,7 @@ bool RelayController::isSystemReadyForRetrigger() const
         // Check if all relays are inactive
         if (!allRelaysInactive())
         {
-                DBG_SERIAL.println("\nSystem not ready: relays active");
+                // DBG_SERIAL.println("\nSystem not ready: relays active");
                 return false;
         }
 
@@ -444,9 +484,9 @@ bool RelayController::isSystemReadyForRetrigger() const
         if (lastRelayActivation != 0 &&
             (currentTime - lastRelayActivation) < (totalPulseTime + 200))
         {
-                DBG_SERIAL.print("System not ready: waiting for pulse cooldown (");
-                DBG_SERIAL.print((totalPulseTime + 200) - (currentTime - lastRelayActivation));
-                DBG_SERIAL.println("ms remaining)");
+                // DBG_SERIAL.print("System not ready: waiting for pulse cooldown (");
+                // DBG_SERIAL.print((totalPulseTime + 200) - (currentTime - lastRelayActivation));
+                // DBG_SERIAL.println("ms remaining)");
                 return false;
         }
 

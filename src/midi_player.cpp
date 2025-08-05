@@ -149,6 +149,9 @@ bool MIDIPlayer::loadMasterSong()
         // List track information
         listMIDITracks();
 
+        // Show note analysis instructions
+        analyzeMidiFileNotes();
+
         return true;
 }
 
@@ -195,6 +198,17 @@ void MIDIPlayer::listMIDITracks()
         DBG_SERIAL.println();
 }
 
+void MIDIPlayer::analyzeMidiFileNotes()
+{
+        DBG_SERIAL.println("=== NOTE ANALYSIS INSTRUCTIONS ===");
+        DBG_SERIAL.println("Watch the console during playback for:");
+        DBG_SERIAL.println("'NOTE ON detected - Note:XX' messages");
+        DBG_SERIAL.println("");
+        DBG_SERIAL.println("To update your relay mappings, look for the note numbers");
+        DBG_SERIAL.println("and update config.h with the actual notes in your MIDI file.");
+        DBG_SERIAL.println("===================================");
+}
+
 bool MIDIPlayer::isPlaying() const
 {
         return (state == STATE_PLAYING || state == STATE_TRIGGERED);
@@ -222,6 +236,26 @@ void MIDIPlayer::midiCallback(midi_event *pev)
         if (!pev || !instance)
                 return; // Safety check
 
+        // Enhanced debug logging - always log MIDI events during playback for debugging
+        DBG_SERIAL.print("MIDI Event - Ch:");
+        DBG_SERIAL.print(pev->channel + 1);
+        DBG_SERIAL.print(" Status:0x");
+        DBG_SERIAL.print(pev->data[0], HEX);
+        DBG_SERIAL.print(" Size:");
+        DBG_SERIAL.print(pev->size);
+
+        if (pev->size >= 2)
+        {
+                DBG_SERIAL.print(" Data1:");
+                DBG_SERIAL.print(pev->data[1]);
+        }
+        if (pev->size >= 3)
+        {
+                DBG_SERIAL.print(" Data2:");
+                DBG_SERIAL.print(pev->data[2]);
+        }
+        DBG_SERIAL.println();
+
 #if USE_MIDI
         // Send MIDI data via Serial1 (hardware MIDI out)
         if ((pev->data[0] >= 0x80) && (pev->data[0] <= 0xEF))
@@ -234,25 +268,69 @@ void MIDIPlayer::midiCallback(midi_event *pev)
         }
 #endif
 
-        // NEW: Control relays based on specific MIDI notes
-        if (relayController && (pev->data[0] & 0xF0) == 0x90 && pev->size >= 3)
+        // Check for Note On events (0x90 = Note On)
+        if ((pev->data[0] & 0xF0) == 0x90 && pev->size >= 3)
         {
                 uint8_t note = pev->data[1];
                 uint8_t velocity = pev->data[2];
 
-                // Use note-based control instead of track-based
-                relayController->controlFromMIDINote(note, pev->channel, velocity);
-        }
+                DBG_SERIAL.print("*** NOTE ON DETECTED ***");
+                DBG_SERIAL.print(" Note:");
+                DBG_SERIAL.print(note);
+                DBG_SERIAL.print(" Velocity:");
+                DBG_SERIAL.print(velocity);
+                DBG_SERIAL.print(" Channel:");
+                DBG_SERIAL.print(pev->channel);
 
-#if !USE_MIDI
-        // Debug output
-        DEBUG("\nCh");
-        DEBUG(pev->channel + 1);
-        DEBUG(" Note:");
-        DEBUG(pev->data[1]);
-        DEBUG(" Vel:");
-        DEBUG(pev->data[2]);
-#endif
+                // Convert to note name for easier understanding
+                const char *noteNames[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+                int octave = (note / 12) - 1;
+                int noteInOctave = note % 12;
+                DBG_SERIAL.print(" (");
+                DBG_SERIAL.print(noteNames[noteInOctave]);
+                DBG_SERIAL.print(octave);
+                DBG_SERIAL.println(")");
+
+                // NEW: Control relays based on specific MIDI notes
+                if (relayController && velocity > 0)
+                {
+                        DBG_SERIAL.println("Passing to relay controller...");
+                        relayController->controlFromMIDINote(note, pev->channel, velocity);
+                }
+                else if (!relayController)
+                {
+                        DBG_SERIAL.println("WARNING: relayController is null!");
+                }
+        }
+        else
+        {
+                // Log other event types for debugging
+                uint8_t eventType = pev->data[0] & 0xF0;
+                switch (eventType)
+                {
+                case 0x80:
+                        DBG_SERIAL.println("Event: Note OFF");
+                        break;
+                case 0xA0:
+                        DBG_SERIAL.println("Event: Aftertouch");
+                        break;
+                case 0xB0:
+                        DBG_SERIAL.println("Event: Control Change");
+                        break;
+                case 0xC0:
+                        DBG_SERIAL.println("Event: Program Change");
+                        break;
+                case 0xD0:
+                        DBG_SERIAL.println("Event: Channel Pressure");
+                        break;
+                case 0xE0:
+                        DBG_SERIAL.println("Event: Pitch Bend");
+                        break;
+                default:
+                        DBG_SERIAL.println("Event: Other/System");
+                        break;
+                }
+        }
 }
 
 void MIDIPlayer::sysexCallback(sysex_event *pev)

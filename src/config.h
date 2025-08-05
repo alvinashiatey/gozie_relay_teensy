@@ -14,9 +14,12 @@
 #define TRIGGER_COOLDOWN_MS 5000
 
 // Relay Input Configuration
-#define RELAY_PIN_1 2 // Input pin for relay 1 -> knocking.mid
-#define RELAY_PIN_2 3 // Input pin for relay 2 -> knocking2.mid
-#define RELAY_PIN_3 4 // Input pin for relay 3 -> knocking3.mid
+#define RELAY_PIN_1 2 // Input pin for relay 1
+#define RELAY_PIN_2 3 // Input pin for relay 2
+#define RELAY_PIN_3 4 // Input pin for relay 3
+#define RELAY_PIN_4 5 // Input pin for relay 4 (not used)
+#define RELAY_PIN_5 6 // Input pin for relay 5 (not used)
+#define RELAY_PIN_6 7 // Input pin for relay 6 (not used)
 
 #define RELAY_DEBOUNCE_MS 200 // Debounce time for relay inputs
 
@@ -44,7 +47,7 @@
 #define MAX_DEBUG_SYSEX_BYTES 16 // Maximum SysEx bytes to show in debug
 
 // Single MIDI File Configuration
-#define MASTER_MIDI_FILE "knocking4.mid"
+#define MASTER_MIDI_FILE "knocking.mid"
 
 // MIDI Note to Relay Pin Mapping
 typedef struct
@@ -56,15 +59,18 @@ typedef struct
 } NoteToRelayMapping;
 
 #define NUM_NOTE_MAPPINGS 3
-#define NOTE_TO_RELAY_MAPPINGS {                         \
-    {60, RELAY_PIN_1, 0, "C4 (MIDI 60) -> Relay Pin 1"}, \
-    {57, RELAY_PIN_2, 0, "A3 (MIDI 57) -> Relay Pin 2"}, \
-    {31, RELAY_PIN_3, 0, "G1 (MIDI 31) -> Relay Pin 3"}}
+#define NOTE_TO_RELAY_MAPPINGS {                          \
+    {44, RELAY_PIN_1, 0, "G#2 (MIDI 44) -> Relay Pin 1"}, \
+    {47, RELAY_PIN_2, 0, "B1 (MIDI 47) -> Relay Pin 2"},  \
+    {43, RELAY_PIN_3, 0, "G2 (MIDI 43) -> Relay Pin 3"},  \
+    {42, RELAY_PIN_4, 0, "C4 (MIDI 42) -> Relay Pin 4"},  \
+    {57, RELAY_PIN_5, 0, "A3 (MIDI 57) -> Relay Pin 5"},  \
+    {60, RELAY_PIN_6, 0, "C4 (MIDI 60) -> Relay Pin 6"}}
 
 // MIDI Note Helper Definitions
 #define MIDI_NOTE_C4 60 // Middle C
 #define MIDI_NOTE_A3 57 // A below middle C
-#define MIDI_NOTE_G1 31 // Low G
+#define MIDI_NOTE_G2 43 // G2 (actually in the MIDI file)
 
 // Trigger Mode Configuration
 typedef enum

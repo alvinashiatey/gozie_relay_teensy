@@ -24,7 +24,7 @@ enum PulseState
 #define RELAY_ACTIVE_LOW true
 
 // Relay Output Pins (same as relay pins for direct control)
-#define NUM_RELAYS 3
+#define NUM_RELAYS 6
 
 class RelayController
 {
