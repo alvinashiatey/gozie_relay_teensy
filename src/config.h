@@ -14,6 +14,7 @@
 #define TRIGGER_COOLDOWN_MS 5000
 
 // Relay Input Configuration
+
 #define RELAY_PIN_1 2 // Input pin for relay 1
 #define RELAY_PIN_2 3 // Input pin for relay 2
 #define RELAY_PIN_3 4 // Input pin for relay 3
